@@ -31,11 +31,13 @@ SENSOR_DESCRIPTIONS: tuple[SensorEntityDescription, ...] = (
         native_unit_of_measurement=PERCENTAGE,
     ),
     SensorEntityDescription(
+        # NOT a percentage despite the name: live sampling across devices
+        # shows this only ever takes integer values -1 (unavailable) through
+        # 5 - a small ordinal dryness/quality score, not device_class=MOISTURE.
         key="moistureIndex",
         name="Moisture Index",
-        device_class=SensorDeviceClass.MOISTURE,
+        icon="mdi:gauge",
         state_class=SensorStateClass.MEASUREMENT,
-        native_unit_of_measurement=PERCENTAGE,
     ),
     SensorEntityDescription(
         key="moisturePctDepth1",
