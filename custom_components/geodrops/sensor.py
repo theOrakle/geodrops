@@ -14,11 +14,13 @@ from .const import DOMAIN
 from .coordinator import GeoDropsDataUpdateCoordinator
 from .entity import GeoDropsEntity
 
-# Keys with this prefix use -1 as GeoDrops' own "not yet available" sentinel
-# (see their reference script, which special-cases -1 as a training/no-data
-# state). We treat -1 as unknown rather than guess at quality thresholds we
-# haven't confirmed against real data.
-_QCN_KEYS = {"qcn", "qcnDepth1", "qcnDepth2", "qcnDepth3"}
+# These fields use -1 as GeoDrops' own "not yet available" sentinel rather
+# than SQL NULL (confirmed against a live, freshly-registered device: qcn*
+# and moistureIndex all came back as literal -1 while other not-yet-computed
+# fields like moisturePct came back as NULL/None). We treat -1 as unknown
+# rather than guess at quality thresholds we haven't confirmed against
+# mature device data.
+_NEGATIVE_ONE_SENTINEL_KEYS = {"qcn", "qcnDepth1", "qcnDepth2", "qcnDepth3", "moistureIndex"}
 
 SENSOR_DESCRIPTIONS: tuple[SensorEntityDescription, ...] = (
     SensorEntityDescription(
@@ -202,6 +204,6 @@ class GeoDropsSensor(GeoDropsEntity, SensorEntity):
         """Return the sensor value."""
         key = self.entity_description.key
         value = self.coordinator.data.get(self.serial, {}).get(key)
-        if key in _QCN_KEYS and value == -1:
+        if key in _NEGATIVE_ONE_SENTINEL_KEYS and value == -1:
             return None
         return value
