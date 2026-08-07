@@ -1,0 +1,50 @@
+# GeoDrops for Home Assistant
+
+Home Assistant integration for GeoDrops soil moisture sensors, backed by GeoDrops' public BigQuery table (they have no official HA integration or REST API — BigQuery is what they point developers to).
+
+Each configured sensor becomes its own HA Device with entities for dominant moisture, moisture index, per-depth moisture and soil temperature, battery, data age, and more (a handful of diagnostic-only entities are disabled by default and can be turned on per-device if wanted).
+
+GeoDrops readings update roughly every 3-6 hours on their end, so this integration polls BigQuery every 20 minutes but won't see new values more often than the sensors actually report.
+
+# Requirements
+
+Before installing, you need:
+
+1. A Google Cloud project with the BigQuery API enabled
+2. A service account (scoped to BigQuery Job User + BigQuery Data Viewer) with a downloaded JSON key, placed somewhere Home Assistant can read it (e.g. `/config/geodrops-service-account.json`)
+3. The serial number(s) (`mfgSn`) of your GeoDrops device(s)
+
+# Installation
+
+There are two main ways to install this custom component within your Home Assistant instance:
+
+1. Using HACS (see https://hacs.xyz/ for installation instructions if you do not already have it installed):
+
+   1. From within Home Assistant, click on the link to **HACS**
+   2. Click on **Integrations**
+   3. Click on the vertical ellipsis in the top right and select **Custom repositories**
+   4. Enter the URL for this repository in the section that says _Add custom repository URL_ and select **Integration** in the _Category_ dropdown list
+   5. Click the **ADD** button
+   6. Close the _Custom repositories_ window
+   7. You should now be able to see the _GeoDrops_ card on the HACS Integrations page. Click on **INSTALL** and proceed with the installation instructions.
+   8. Restart your Home Assistant instance and then proceed to the _Configuration_ section below.
+
+2. Manual Installation:
+   1. Download or clone this repository
+   2. Copy the contents of the folder **custom_components/geodrops** into the same file structure on your Home Assistant instance
+      - An easy way to do this is using the [Samba add-on](https://www.home-assistant.io/getting-started/configuration/#editing-configuration-via-sambawindows-networking), but feel free to do so however you want
+   3. Restart your Home Assistant instance and then proceed to the _Configuration_ section below.
+
+While the manual installation above seems like less steps, it's important to note that you will not be able to see updates to this custom component unless you are subscribed to the watch list. You will then have to repeat each step in the process. By using HACS, you'll be able to see that an update is available and easily update the custom component.
+
+# Configuration
+
+There is a config flow for this integration. After installing the custom component:
+
+1. Go to **Configuration**->**Integrations**
+2. Click **+ ADD INTEGRATION** to setup a new integration
+3. Search for **GeoDrops** and click on it
+4. Enter the path to your service account JSON key and your device serial number(s), comma-separated
+5. You will be guided through the rest of the setup process via the config flow
+
+---

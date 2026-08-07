@@ -1,0 +1,207 @@
+"""Sensor platform for geodrops."""
+from __future__ import annotations
+
+from homeassistant.components.sensor import (
+    SensorDeviceClass,
+    SensorEntity,
+    SensorEntityDescription,
+    SensorStateClass,
+)
+from homeassistant.const import PERCENTAGE, UnitOfTemperature, UnitOfTime
+from homeassistant.helpers.entity import EntityCategory
+
+from .const import DOMAIN
+from .coordinator import GeoDropsDataUpdateCoordinator
+from .entity import GeoDropsEntity
+
+# Keys with this prefix use -1 as GeoDrops' own "not yet available" sentinel
+# (see their reference script, which special-cases -1 as a training/no-data
+# state). We treat -1 as unknown rather than guess at quality thresholds we
+# haven't confirmed against real data.
+_QCN_KEYS = {"qcn", "qcnDepth1", "qcnDepth2", "qcnDepth3"}
+
+SENSOR_DESCRIPTIONS: tuple[SensorEntityDescription, ...] = (
+    SensorEntityDescription(
+        key="moisturePct",
+        name="Dominant Moisture",
+        device_class=SensorDeviceClass.MOISTURE,
+        state_class=SensorStateClass.MEASUREMENT,
+        native_unit_of_measurement=PERCENTAGE,
+    ),
+    SensorEntityDescription(
+        key="moistureIndex",
+        name="Moisture Index",
+        device_class=SensorDeviceClass.MOISTURE,
+        state_class=SensorStateClass.MEASUREMENT,
+        native_unit_of_measurement=PERCENTAGE,
+    ),
+    SensorEntityDescription(
+        key="moisturePctDepth1",
+        name="Moisture Depth 1",
+        device_class=SensorDeviceClass.MOISTURE,
+        state_class=SensorStateClass.MEASUREMENT,
+        native_unit_of_measurement=PERCENTAGE,
+    ),
+    SensorEntityDescription(
+        key="moisturePctDepth2",
+        name="Moisture Depth 2",
+        device_class=SensorDeviceClass.MOISTURE,
+        state_class=SensorStateClass.MEASUREMENT,
+        native_unit_of_measurement=PERCENTAGE,
+    ),
+    SensorEntityDescription(
+        key="moisturePctDepth3",
+        name="Moisture Depth 3",
+        device_class=SensorDeviceClass.MOISTURE,
+        state_class=SensorStateClass.MEASUREMENT,
+        native_unit_of_measurement=PERCENTAGE,
+    ),
+    SensorEntityDescription(
+        key="temperatureCSurface",
+        name="Soil Temp Surface",
+        device_class=SensorDeviceClass.TEMPERATURE,
+        state_class=SensorStateClass.MEASUREMENT,
+        native_unit_of_measurement=UnitOfTemperature.CELSIUS,
+    ),
+    SensorEntityDescription(
+        key="temperatureCDepth1",
+        name="Soil Temp Depth 1",
+        device_class=SensorDeviceClass.TEMPERATURE,
+        state_class=SensorStateClass.MEASUREMENT,
+        native_unit_of_measurement=UnitOfTemperature.CELSIUS,
+    ),
+    SensorEntityDescription(
+        key="temperatureCDepth2",
+        name="Soil Temp Depth 2",
+        device_class=SensorDeviceClass.TEMPERATURE,
+        state_class=SensorStateClass.MEASUREMENT,
+        native_unit_of_measurement=UnitOfTemperature.CELSIUS,
+    ),
+    SensorEntityDescription(
+        key="temperatureCDepth3",
+        name="Soil Temp Depth 3",
+        device_class=SensorDeviceClass.TEMPERATURE,
+        state_class=SensorStateClass.MEASUREMENT,
+        native_unit_of_measurement=UnitOfTemperature.CELSIUS,
+    ),
+    SensorEntityDescription(
+        key="miscBattPercent",
+        name="Battery",
+        device_class=SensorDeviceClass.BATTERY,
+        state_class=SensorStateClass.MEASUREMENT,
+        native_unit_of_measurement=PERCENTAGE,
+        entity_category=EntityCategory.DIAGNOSTIC,
+    ),
+    SensorEntityDescription(
+        key="miscSensorSyncDelayHour",
+        name="Data Age",
+        icon="mdi:clock-outline",
+        state_class=SensorStateClass.MEASUREMENT,
+        native_unit_of_measurement=UnitOfTime.HOURS,
+        entity_category=EntityCategory.DIAGNOSTIC,
+    ),
+    SensorEntityDescription(
+        key="avg7dSunExposureHourPerDay",
+        name="Avg 7-Day Sun Exposure",
+        icon="mdi:white-balance-sunny",
+        state_class=SensorStateClass.MEASUREMENT,
+        native_unit_of_measurement=UnitOfTime.HOURS,
+    ),
+    SensorEntityDescription(
+        key="date",
+        name="Last Reading",
+        device_class=SensorDeviceClass.TIMESTAMP,
+        entity_category=EntityCategory.DIAGNOSTIC,
+    ),
+    # --- Diagnostic extras, off by default; enable per-device if useful ---
+    SensorEntityDescription(
+        key="qcn",
+        name="Sensor Quality (raw)",
+        icon="mdi:quality-high",
+        entity_category=EntityCategory.DIAGNOSTIC,
+        entity_registry_enabled_default=False,
+    ),
+    SensorEntityDescription(
+        key="qcnDepth1",
+        name="Quality Depth 1 (raw)",
+        icon="mdi:quality-high",
+        entity_category=EntityCategory.DIAGNOSTIC,
+        entity_registry_enabled_default=False,
+    ),
+    SensorEntityDescription(
+        key="qcnDepth2",
+        name="Quality Depth 2 (raw)",
+        icon="mdi:quality-high",
+        entity_category=EntityCategory.DIAGNOSTIC,
+        entity_registry_enabled_default=False,
+    ),
+    SensorEntityDescription(
+        key="qcnDepth3",
+        name="Quality Depth 3 (raw)",
+        icon="mdi:quality-high",
+        entity_category=EntityCategory.DIAGNOSTIC,
+        entity_registry_enabled_default=False,
+    ),
+    SensorEntityDescription(
+        key="deviceRssiDbM",
+        name="Signal Strength",
+        device_class=SensorDeviceClass.SIGNAL_STRENGTH,
+        state_class=SensorStateClass.MEASUREMENT,
+        native_unit_of_measurement="dBm",
+        entity_category=EntityCategory.DIAGNOSTIC,
+        entity_registry_enabled_default=False,
+    ),
+    SensorEntityDescription(
+        key="irrConfidencePct",
+        name="Irrigation Confidence",
+        icon="mdi:sprinkler-variant",
+        state_class=SensorStateClass.MEASUREMENT,
+        native_unit_of_measurement=PERCENTAGE,
+        entity_registry_enabled_default=False,
+    ),
+    SensorEntityDescription(
+        key="nextAction",
+        name="Next Action",
+        icon="mdi:information-outline",
+        entity_category=EntityCategory.DIAGNOSTIC,
+        entity_registry_enabled_default=False,
+    ),
+)
+
+
+async def async_setup_entry(hass, entry, async_add_devices):
+    """Set up the sensor platform."""
+    coordinator = hass.data[DOMAIN][entry.entry_id]
+    async_add_devices(
+        GeoDropsSensor(
+            coordinator=coordinator,
+            entity_description=entity_description,
+            serial=serial,
+        )
+        for entity_description in SENSOR_DESCRIPTIONS
+        for serial in coordinator.data
+    )
+
+
+class GeoDropsSensor(GeoDropsEntity, SensorEntity):
+    """geodrops sensor class."""
+
+    def __init__(
+        self,
+        coordinator: GeoDropsDataUpdateCoordinator,
+        entity_description: SensorEntityDescription,
+        serial: str,
+    ) -> None:
+        """Initialize the sensor class."""
+        super().__init__(coordinator, entity_description, serial)
+        self.entity_description = entity_description
+        self.serial = serial
+
+    @property
+    def native_value(self):
+        """Return the sensor value."""
+        key = self.entity_description.key
+        value = self.coordinator.data.get(self.serial, {}).get(key)
+        if key in _QCN_KEYS and value == -1:
+            return None
+        return value

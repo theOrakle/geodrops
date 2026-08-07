@@ -1,0 +1,26 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "GeoDrops Setup",
+        "description": "Query GeoDrops soil sensor data from your GCP-hosted BigQuery service account.",
+        "data": {
+          "service_account_path": "Service account JSON path",
+          "device_serials": "Device serials (comma-separated)"
+        },
+        "data_description": {
+          "service_account_path": "Path to the GCP service account JSON key file, e.g. /config/geodrops-service-account.json",
+          "device_serials": "Comma-separated GeoDrops serial numbers (mfgSn), e.g. 333HGC, 41A9ZQ"
+        }
+      }
+    },
+    "abort": {
+      "already_configured": "This GeoDrops account is already configured"
+    },
+    "error": {
+      "auth": "Could not authenticate with the service account, or the file could not be read.",
+      "connection": "Unable to reach BigQuery.",
+      "unknown": "Unknown error occurred."
+    }
+  }
+}
