@@ -27,4 +27,8 @@ class GeoDropsEntity(CoordinatorEntity):
             name=f"GeoDrops {serial}",
             model=str(v) if (v := device_data.get("mfgPn")) is not None else "GeoDrops Sensor",
             manufacturer="GeoDrops",
+            # Shows on the device details page independent of the friendly
+            # name, so the physical device is still identifiable after a
+            # rename.
+            serial_number=serial,
         )

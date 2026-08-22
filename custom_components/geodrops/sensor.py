@@ -117,6 +117,16 @@ SENSOR_DESCRIPTIONS: tuple[SensorEntityDescription, ...] = (
         device_class=SensorDeviceClass.TIMESTAMP,
         entity_category=EntityCategory.DIAGNOSTIC,
     ),
+    SensorEntityDescription(
+        # Also set as DeviceInfo.serial_number (shows on the device details
+        # page), but that's easy to miss - this makes the serial visible in
+        # the entity list too, so the physical device stays identifiable
+        # after the HA device gets renamed.
+        key="mfgSn",
+        name="Serial Number",
+        icon="mdi:identifier",
+        entity_category=EntityCategory.DIAGNOSTIC,
+    ),
     # --- Diagnostic extras, off by default; enable per-device if useful ---
     SensorEntityDescription(
         key="qcn",
