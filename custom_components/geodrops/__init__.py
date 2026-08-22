@@ -22,12 +22,23 @@ PLATFORMS: list[Platform] = [
 # https://developers.home-assistant.io/docs/config_entries_index/#setting-up-an-entry
 async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     """Set up this integration using UI."""
+    # Device serials live in entry.options so they're editable after setup
+    # (see config_flow.py's options flow). Entries created before that existed
+    # only have them in entry.data - fall back and migrate silently.
+    device_serials = entry.options.get(CONF_DEVICE_SERIALS) or entry.data.get(
+        CONF_DEVICE_SERIALS, []
+    )
+    if CONF_DEVICE_SERIALS not in entry.options and device_serials:
+        hass.config_entries.async_update_entry(
+            entry, options={**entry.options, CONF_DEVICE_SERIALS: device_serials}
+        )
+
     hass.data.setdefault(DOMAIN, {})
     hass.data[DOMAIN][entry.entry_id] = coordinator = GeoDropsDataUpdateCoordinator(
         hass=hass,
         client=GeoDropsApiClient(
             service_account_path=entry.data[CONF_SERVICE_ACCOUNT_PATH],
-            device_serials=entry.data[CONF_DEVICE_SERIALS],
+            device_serials=device_serials,
         ),
     )
     coordinator.config_entry = entry

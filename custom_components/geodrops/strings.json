@@ -20,7 +20,28 @@
     "error": {
       "auth": "Could not authenticate with the service account, or the file could not be read.",
       "connection": "Unable to reach BigQuery.",
-      "unknown": "Unknown error occurred."
+      "unknown": "Unknown error occurred.",
+      "no_serials": "Enter at least one device serial."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "GeoDrops Devices",
+        "description": "Add, remove, or edit the GeoDrops serial numbers this hub queries. All configured devices are fetched together in a single BigQuery call each poll.",
+        "data": {
+          "device_serials": "Device serials (comma-separated)"
+        },
+        "data_description": {
+          "device_serials": "Comma-separated GeoDrops serial numbers (mfgSn), e.g. 333HGC, 41A9ZQ"
+        }
+      }
+    },
+    "error": {
+      "auth": "Could not authenticate with the service account, or the file could not be read.",
+      "connection": "Unable to reach BigQuery.",
+      "unknown": "Unknown error occurred.",
+      "no_serials": "Enter at least one device serial."
     }
   }
 }
