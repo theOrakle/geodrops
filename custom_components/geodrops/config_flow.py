@@ -111,11 +111,16 @@ class GeoDropsFlowHandler(config_entries.ConfigFlow, domain=DOMAIN):
         return GeoDropsOptionsFlowHandler()
 
 
-class GeoDropsOptionsFlowHandler(config_entries.OptionsFlow):
+class GeoDropsOptionsFlowHandler(config_entries.OptionsFlowWithReload):
     """Options flow for GeoDrops: lets device serials be edited after setup.
 
     self.config_entry is provided by the base class - do not set it manually
-    (that pattern is deprecated as of recent HA versions).
+    (that pattern is deprecated as of recent HA versions). Subclassing
+    OptionsFlowWithReload (rather than plain OptionsFlow) makes HA reload the
+    entry safely via its own state machine after options are saved - a
+    hand-rolled update-listener doing unload+setup directly hits
+    ConfigEntryError, since async_config_entry_first_refresh() requires the
+    entry to be in SETUP_IN_PROGRESS, not LOADED.
     """
 
     async def async_step_init(
