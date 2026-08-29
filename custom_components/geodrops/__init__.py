@@ -10,7 +10,15 @@ from homeassistant.const import Platform
 from homeassistant.core import HomeAssistant
 
 from .api import GeoDropsApiClient
-from .const import CONF_DEVICE_SERIALS, CONF_SERVICE_ACCOUNT_PATH, DOMAIN
+from .const import (
+    CONF_DEVICE_SERIALS,
+    CONF_DRY_INDEX,
+    CONF_SERVICE_ACCOUNT_PATH,
+    CONF_WET_INDEX,
+    DEFAULT_DRY_INDEX,
+    DEFAULT_WET_INDEX,
+    DOMAIN,
+)
 from .coordinator import GeoDropsDataUpdateCoordinator
 
 PLATFORMS: list[Platform] = [
@@ -40,6 +48,8 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
             service_account_path=entry.data[CONF_SERVICE_ACCOUNT_PATH],
             device_serials=device_serials,
         ),
+        dry_index=entry.options.get(CONF_DRY_INDEX, DEFAULT_DRY_INDEX),
+        wet_index=entry.options.get(CONF_WET_INDEX, DEFAULT_WET_INDEX),
     )
     coordinator.config_entry = entry
     # https://developers.home-assistant.io/docs/integration_fetching_data#coordinated-single-api-poll-for-data-for-all-entities

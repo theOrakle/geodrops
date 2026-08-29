@@ -13,6 +13,7 @@ from homeassistant.helpers.entity import EntityCategory
 from .const import DOMAIN
 from .coordinator import GeoDropsDataUpdateCoordinator
 from .entity import GeoDropsEntity
+from .enrich import STATUS_OPTIONS
 
 # These fields use -1 as GeoDrops' own "not yet available" sentinel rather
 # than SQL NULL (confirmed against a live, freshly-registered device: qcn*
@@ -24,8 +25,11 @@ _NEGATIVE_ONE_SENTINEL_KEYS = {"qcn", "qcnDepth1", "qcnDepth2", "qcnDepth3", "mo
 
 SENSOR_DESCRIPTIONS: tuple[SensorEntityDescription, ...] = (
     SensorEntityDescription(
+        # GeoDrops' single headline moisture number for the probe - their
+        # algorithm's representative value across the three depths. The
+        # per-depth breakdown below is disabled by default.
         key="moisturePct",
-        name="Dominant Moisture",
+        name="Moisture",
         device_class=SensorDeviceClass.MOISTURE,
         state_class=SensorStateClass.MEASUREMENT,
         native_unit_of_measurement=PERCENTAGE,
@@ -40,11 +44,21 @@ SENSOR_DESCRIPTIONS: tuple[SensorEntityDescription, ...] = (
         state_class=SensorStateClass.MEASUREMENT,
     ),
     SensorEntityDescription(
+        key="temperatureCSurface",
+        name="Soil Temperature",
+        device_class=SensorDeviceClass.TEMPERATURE,
+        state_class=SensorStateClass.MEASUREMENT,
+        native_unit_of_measurement=UnitOfTemperature.CELSIUS,
+    ),
+    # --- Per-depth breakdown: disabled by default; enable per-device if you
+    # want the moisture/temperature profile down the probe ---
+    SensorEntityDescription(
         key="moisturePctDepth1",
         name="Moisture Depth 1",
         device_class=SensorDeviceClass.MOISTURE,
         state_class=SensorStateClass.MEASUREMENT,
         native_unit_of_measurement=PERCENTAGE,
+        entity_registry_enabled_default=False,
     ),
     SensorEntityDescription(
         key="moisturePctDepth2",
@@ -52,6 +66,7 @@ SENSOR_DESCRIPTIONS: tuple[SensorEntityDescription, ...] = (
         device_class=SensorDeviceClass.MOISTURE,
         state_class=SensorStateClass.MEASUREMENT,
         native_unit_of_measurement=PERCENTAGE,
+        entity_registry_enabled_default=False,
     ),
     SensorEntityDescription(
         key="moisturePctDepth3",
@@ -59,13 +74,7 @@ SENSOR_DESCRIPTIONS: tuple[SensorEntityDescription, ...] = (
         device_class=SensorDeviceClass.MOISTURE,
         state_class=SensorStateClass.MEASUREMENT,
         native_unit_of_measurement=PERCENTAGE,
-    ),
-    SensorEntityDescription(
-        key="temperatureCSurface",
-        name="Soil Temp Surface",
-        device_class=SensorDeviceClass.TEMPERATURE,
-        state_class=SensorStateClass.MEASUREMENT,
-        native_unit_of_measurement=UnitOfTemperature.CELSIUS,
+        entity_registry_enabled_default=False,
     ),
     SensorEntityDescription(
         key="temperatureCDepth1",
@@ -73,6 +82,7 @@ SENSOR_DESCRIPTIONS: tuple[SensorEntityDescription, ...] = (
         device_class=SensorDeviceClass.TEMPERATURE,
         state_class=SensorStateClass.MEASUREMENT,
         native_unit_of_measurement=UnitOfTemperature.CELSIUS,
+        entity_registry_enabled_default=False,
     ),
     SensorEntityDescription(
         key="temperatureCDepth2",
@@ -80,6 +90,7 @@ SENSOR_DESCRIPTIONS: tuple[SensorEntityDescription, ...] = (
         device_class=SensorDeviceClass.TEMPERATURE,
         state_class=SensorStateClass.MEASUREMENT,
         native_unit_of_measurement=UnitOfTemperature.CELSIUS,
+        entity_registry_enabled_default=False,
     ),
     SensorEntityDescription(
         key="temperatureCDepth3",
@@ -87,6 +98,7 @@ SENSOR_DESCRIPTIONS: tuple[SensorEntityDescription, ...] = (
         device_class=SensorDeviceClass.TEMPERATURE,
         state_class=SensorStateClass.MEASUREMENT,
         native_unit_of_measurement=UnitOfTemperature.CELSIUS,
+        entity_registry_enabled_default=False,
     ),
     SensorEntityDescription(
         key="miscBattPercent",
@@ -126,6 +138,35 @@ SENSOR_DESCRIPTIONS: tuple[SensorEntityDescription, ...] = (
         name="Serial Number",
         icon="mdi:identifier",
         entity_category=EntityCategory.DIAGNOSTIC,
+    ),
+    # --- Derived fields (see enrich.py for how these are computed) ---
+    SensorEntityDescription(
+        # Priority-ranked overall status derived from GeoDrops' own
+        # `nextAction` maintenance codes - see enrich.py for the mapping.
+        key="status",
+        name="Status",
+        device_class=SensorDeviceClass.ENUM,
+        options=list(STATUS_OPTIONS),
+        icon="mdi:information-outline",
+        translation_key="geodrops_status",
+    ),
+    SensorEntityDescription(
+        # Which depth(s) GeoDrops' own low-moisture flag applies to right
+        # now (their threshold, not one we compute ourselves).
+        key="lowMoistureDepths",
+        name="Low Moisture Depths",
+        icon="mdi:water-alert-outline",
+    ),
+    SensorEntityDescription(
+        # depth1 minus depth3: positive means drier near the surface,
+        # negative means drier at depth. Diagnostic, off by default.
+        key="moistureDepthTrend",
+        name="Moisture Depth Trend",
+        icon="mdi:swap-vertical",
+        state_class=SensorStateClass.MEASUREMENT,
+        native_unit_of_measurement=PERCENTAGE,
+        entity_category=EntityCategory.DIAGNOSTIC,
+        entity_registry_enabled_default=False,
     ),
     # --- Diagnostic extras, off by default; enable per-device if useful ---
     SensorEntityDescription(

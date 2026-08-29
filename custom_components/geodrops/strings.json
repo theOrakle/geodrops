@@ -28,12 +28,16 @@
     "step": {
       "init": {
         "title": "GeoDrops Devices",
-        "description": "Add, remove, or edit the GeoDrops serial numbers this hub queries. All configured devices are fetched together in a single BigQuery call each poll.",
+        "description": "Add, remove, or edit the GeoDrops serial numbers this hub queries, and tune when a spot counts as needing water. All configured devices are fetched together in a single BigQuery call each poll.",
         "data": {
-          "device_serials": "Device serials (comma-separated)"
+          "device_serials": "Device serials (comma-separated)",
+          "dry_index": "Needs-water at moisture index",
+          "wet_index": "Watered-enough at moisture index"
         },
         "data_description": {
-          "device_serials": "Comma-separated GeoDrops serial numbers (mfgSn), e.g. 333HGC, 41A9ZQ"
+          "device_serials": "Comma-separated GeoDrops serial numbers (mfgSn), e.g. 333HGC, 41A9ZQ",
+          "dry_index": "A spot flips to 'needs water' at or below this GeoDrops moisture index (0-5; roughly 1 = 65% moisture, 3 = 79%).",
+          "wet_index": "It only clears once it recovers to or above this index. Keep it above the needs-water value - the gap is anti-chatter hysteresis."
         }
       }
     },
@@ -41,7 +45,22 @@
       "auth": "Could not authenticate with the service account, or the file could not be read.",
       "connection": "Unable to reach BigQuery.",
       "unknown": "Unknown error occurred.",
-      "no_serials": "Enter at least one device serial."
+      "no_serials": "Enter at least one device serial.",
+      "bad_index": "The watered-enough index must be higher than the needs-water index."
+    }
+  },
+  "entity": {
+    "sensor": {
+      "geodrops_status": {
+        "state": {
+          "ok": "OK",
+          "low_moisture": "Low moisture",
+          "calibrating": "Calibrating",
+          "wick_renewal_needed": "Wick renewal needed",
+          "hardware_check": "Hardware check needed",
+          "error": "Error"
+        }
+      }
     }
   }
 }

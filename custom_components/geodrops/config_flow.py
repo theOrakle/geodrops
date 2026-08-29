@@ -13,7 +13,18 @@ from .api import (
     GeoDropsApiClientCommunicationError,
     GeoDropsApiClientError,
 )
-from .const import CONF_DEVICE_SERIALS, CONF_SERVICE_ACCOUNT_PATH, DOMAIN, LOGGER
+from .const import (
+    CONF_DEVICE_SERIALS,
+    CONF_DRY_INDEX,
+    CONF_SERVICE_ACCOUNT_PATH,
+    CONF_WET_INDEX,
+    DEFAULT_DRY_INDEX,
+    DEFAULT_WET_INDEX,
+    DOMAIN,
+    LOGGER,
+    MOISTURE_INDEX_MAX,
+    MOISTURE_INDEX_MIN,
+)
 
 
 def _parse_serials(raw: str) -> list[str]:
@@ -21,12 +32,25 @@ def _parse_serials(raw: str) -> list[str]:
     return [s.strip() for s in raw.split(",") if s.strip()]
 
 
-def _serials_schema(default: str) -> vol.Schema:
+def _index_selector() -> selector.NumberSelector:
+    return selector.NumberSelector(
+        selector.NumberSelectorConfig(
+            min=MOISTURE_INDEX_MIN,
+            max=MOISTURE_INDEX_MAX,
+            step=1,
+            mode=selector.NumberSelectorMode.SLIDER,
+        )
+    )
+
+
+def _options_schema(serials: str, dry_index: int, wet_index: int) -> vol.Schema:
     return vol.Schema(
         {
-            vol.Required(CONF_DEVICE_SERIALS, default=default): selector.TextSelector(
+            vol.Required(CONF_DEVICE_SERIALS, default=serials): selector.TextSelector(
                 selector.TextSelectorConfig(type=selector.TextSelectorType.TEXT)
             ),
+            vol.Required(CONF_DRY_INDEX, default=dry_index): _index_selector(),
+            vol.Required(CONF_WET_INDEX, default=wet_index): _index_selector(),
         }
     )
 
@@ -112,7 +136,8 @@ class GeoDropsFlowHandler(config_entries.ConfigFlow, domain=DOMAIN):
 
 
 class GeoDropsOptionsFlowHandler(config_entries.OptionsFlowWithReload):
-    """Options flow for GeoDrops: lets device serials be edited after setup.
+    """Options flow for GeoDrops: edit device serials and the irrigation
+    dry/wet moisture-index thresholds after setup.
 
     self.config_entry is provided by the base class - do not set it manually
     (that pattern is deprecated as of recent HA versions). Subclassing
@@ -128,23 +153,40 @@ class GeoDropsOptionsFlowHandler(config_entries.OptionsFlowWithReload):
         user_input: dict | None = None,
     ) -> config_entries.FlowResult:
         """Edit the device serial list for the existing hub."""
-        current = self.config_entry.options.get(
+        options = self.config_entry.options
+        current = options.get(
             CONF_DEVICE_SERIALS,
             self.config_entry.data.get(CONF_DEVICE_SERIALS, []),
         )
+        dry_index = options.get(CONF_DRY_INDEX, DEFAULT_DRY_INDEX)
+        wet_index = options.get(CONF_WET_INDEX, DEFAULT_WET_INDEX)
         _errors: dict[str, str] = {}
         if user_input is not None:
             serials = _parse_serials(user_input[CONF_DEVICE_SERIALS])
-            unique_id, _errors = await _validate(
-                self.config_entry.data[CONF_SERVICE_ACCOUNT_PATH], serials
-            )
-            if unique_id is not None:
-                return self.async_create_entry(data={CONF_DEVICE_SERIALS: serials})
+            dry_index = int(user_input[CONF_DRY_INDEX])
+            wet_index = int(user_input[CONF_WET_INDEX])
+            if wet_index <= dry_index:
+                _errors["base"] = "bad_index"
+            else:
+                unique_id, _errors = await _validate(
+                    self.config_entry.data[CONF_SERVICE_ACCOUNT_PATH], serials
+                )
+                if unique_id is not None:
+                    return self.async_create_entry(
+                        data={
+                            CONF_DEVICE_SERIALS: serials,
+                            CONF_DRY_INDEX: dry_index,
+                            CONF_WET_INDEX: wet_index,
+                        }
+                    )
 
+        serials_default = (
+            user_input[CONF_DEVICE_SERIALS]
+            if user_input is not None
+            else ", ".join(current)
+        )
         return self.async_show_form(
             step_id="init",
-            data_schema=_serials_schema(
-                default=(user_input or {}).get(CONF_DEVICE_SERIALS, ", ".join(current))
-            ),
+            data_schema=_options_schema(serials_default, dry_index, wet_index),
             errors=_errors,
         )

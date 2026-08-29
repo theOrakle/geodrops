@@ -2,7 +2,26 @@
 
 Home Assistant integration for GeoDrops soil moisture sensors, backed by GeoDrops' public BigQuery table (they have no official HA integration or REST API — BigQuery is what they point developers to).
 
-Each configured sensor becomes its own HA Device with entities for dominant moisture, moisture index, per-depth moisture and soil temperature, battery, data age, and more (a handful of diagnostic-only entities are disabled by default and can be turned on per-device if wanted).
+Each configured sensor becomes its own HA Device with entities for moisture, moisture index, soil temperature, battery, data age, and more. The per-depth moisture/temperature breakdown and a handful of diagnostic entities are disabled by default and can be turned on per-device if wanted.
+
+## Irrigation decision
+
+Every device gets a **Needs Water** binary sensor, and the integration adds one hub-level **GeoDrops → Irrigation Needed** binary sensor that ORs those votes together.
+
+A spot votes "needs water" when:
+
+- its GeoDrops **moisture index** (0–5, calibrated overall dryness — fleet averages: 1 ≈ 65% moisture, 3 ≈ 79%, 5 ≈ 95%) has dropped **to or below the needs-water threshold** (default index ≤ 1),
+- and it has not yet recovered to the **watered-enough threshold** (default index ≥ 3) — the gap is hysteresis so a spot hovering on the line doesn't chatter the sprinklers,
+- and the reading is trustworthy (calibrated, `qcn` ≥ 1, not mid-recalibration or faulted),
+- and it isn't currently raining there.
+
+> The `DW_M_LOW*` `nextAction` flag is **not** used for this — across the fleet it fires even on soil at index 4 (~88% moisture); it's a per-depth "one layer reads low" note, not a root-zone dryness signal. The depths it names are still shown on the *Low Moisture Depths* sensor for context.
+
+Both thresholds are set in the integration's options (Settings → Devices & services → GeoDrops → Configure), on the same screen as the device serials.
+
+`Irrigation Needed` exposes attributes for automations/debugging: `dry_serials`, `dry_but_raining_serials`, `not_reporting_serials`, `evaluated_serials`, `dry_index_threshold`, `wet_index_threshold`.
+
+Wire it to OpenSprinkler yourself, e.g. an automation that starts a program/zone when `binary_sensor.geodrops_irrigation_needed` turns `on` (and, if you like, stops it when it turns `off`). This keeps GeoDrops and OpenSprinkler decoupled.
 
 GeoDrops readings update roughly every 3-6 hours on their end, so this integration polls BigQuery every 20 minutes but won't see new values more often than the sensors actually report.
 
