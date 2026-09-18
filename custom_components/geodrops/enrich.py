@@ -5,9 +5,14 @@
 correlating each code against `qcn`/`moistureIndex` across the live fleet
 table (see geodrops-prod.db_public.p_sensor_unified) rather than guessed:
 
-- ATT_SS_NEW / ATT_DW_NEW: sensor mid-recalibration. 100% correlated with
-  qcn == -1 and moisturePct == NULL in the sampled data - this is *why*
-  moisture briefly goes unavailable, not a hardware fault.
+- ATT_DW_NEW: the GeoDrops app shows this as "Max Moisture Required /
+  Action Required: Learn Max Moisture" (confirmed against a screenshot
+  cross-checked with live rows, 2026-09-18). It does NOT clear on its own -
+  moisture stays NULL / qcn -1 until the user runs the max-moisture (deep
+  water) test, so it is surfaced as a warning, not a passive state.
+- ATT_SS_NEW: new-sensor state, also 100% correlated with qcn == -1 and
+  moisturePct == NULL. Believed to need a user step too (a soil reset) but
+  not yet confirmed against the app, so it is still reported as calibrating.
 - MEM_T_LRN: temperature learning/calibration phase. Also correlated with
   qcn == -1.
 - DW_RENEW: dry-wick component flagged for physical replacement. Data
@@ -24,6 +29,7 @@ table (see geodrops-prod.db_public.p_sensor_unified) rather than guessed:
 """
 from __future__ import annotations
 
+_MAX_MOISTURE_CODES = {"ATT_DW_NEW"}
 _CALIBRATING_CODES = {"ATT_SS_NEW", "ATT_DW_NEW", "MEM_T_LRN"}
 _RENEW_CODES = {"DW_RENEW"}
 _HARDWARE_CODES = {"CHK_M_HWR", "CHK_T_HWR", "NULL_HWR"}
@@ -34,6 +40,7 @@ STATUS_OPTIONS = (
     "ok",
     "low_moisture",
     "calibrating",
+    "max_moisture_required",
     "wick_renewal_needed",
     "hardware_check",
     "error",
@@ -65,6 +72,8 @@ def enrich_device_data(row: dict) -> dict:
         status = "hardware_check"
     elif codes & _RENEW_CODES:
         status = "wick_renewal_needed"
+    elif codes & _MAX_MOISTURE_CODES:
+        status = "max_moisture_required"
     elif codes & _CALIBRATING_CODES:
         status = "calibrating"
     elif low_depths:
@@ -82,7 +91,7 @@ def enrich_device_data(row: dict) -> dict:
     # a moistureIndex to test.
     idx = row.get("moistureIndex")
     reading_valid = (
-        status not in ("calibrating", "error", "hardware_check")
+        status not in ("calibrating", "max_moisture_required", "error", "hardware_check")
         and isinstance(row.get("qcn"), int)
         and row["qcn"] >= 1
         and isinstance(idx, int)
@@ -93,6 +102,7 @@ def enrich_device_data(row: dict) -> dict:
     enriched["status"] = status
     enriched["lowMoistureDepths"] = ", ".join(str(d) for d in low_depths) if low_depths else "None"
     enriched["calibrating"] = bool(codes & _CALIBRATING_CODES)
+    enriched["maxMoistureRequired"] = bool(codes & _MAX_MOISTURE_CODES)
     enriched["wickRenewalNeeded"] = bool(codes & _RENEW_CODES)
     enriched["maintenanceRequired"] = bool(codes & (_HARDWARE_CODES | _ERROR_CODES))
     enriched["moistureDepthTrend"] = depth_trend

@@ -37,6 +37,17 @@ BINARY_SENSOR_DESCRIPTIONS: tuple[BinarySensorEntityDescription, ...] = (
     ),
     # --- Derived from GeoDrops' `nextAction` codes, see enrich.py ---
     BinarySensorEntityDescription(
+        # ATT_DW_NEW - the app's "Action Required: Learn Max Moisture". Moisture
+        # stays Unknown until the max-moisture (deep water) test is run in the
+        # GeoDrops app, so this is a real to-do, not a passive state. Kept a
+        # primary (non-diagnostic) PROBLEM entity so it shows on the device
+        # page and can drive a notification.
+        key="maxMoistureRequired",
+        name="Max Moisture Required",
+        icon="mdi:water-plus",
+        device_class=BinarySensorDeviceClass.PROBLEM,
+    ),
+    BinarySensorEntityDescription(
         # True while ATT_SS_NEW/ATT_DW_NEW/MEM_T_LRN are active - explains
         # why moisture briefly reads Unknown rather than looking like a
         # fault.
