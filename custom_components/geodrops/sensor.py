@@ -234,7 +234,7 @@ async def async_setup_entry(hass, entry, async_add_devices):
             serial=serial,
         )
         for entity_description in SENSOR_DESCRIPTIONS
-        for serial in coordinator.data
+        for serial in coordinator.serials
     )
 
 
@@ -253,10 +253,19 @@ class GeoDropsSensor(GeoDropsEntity, SensorEntity):
         self.serial = serial
 
     @property
+    def available(self) -> bool:
+        """The serial is known from config, so that sensor never depends on GeoDrops' data."""
+        if self.entity_description.key == "mfgSn":
+            return True
+        return super().available
+
+    @property
     def native_value(self):
         """Return the sensor value."""
         key = self.entity_description.key
-        value = self.coordinator.data.get(self.serial, {}).get(key)
+        if key == "mfgSn":
+            return self.serial
+        value = (self.coordinator.data or {}).get(self.serial, {}).get(key)
         if key in _NEGATIVE_ONE_SENTINEL_KEYS and value == -1:
             return None
         return value

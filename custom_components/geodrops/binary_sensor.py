@@ -81,7 +81,7 @@ async def async_setup_entry(hass, entry, async_add_devices):
             serial=serial,
         )
         for entity_description in BINARY_SENSOR_DESCRIPTIONS
-        for serial in coordinator.data
+        for serial in coordinator.serials
     ]
     # One hub-level rollup that ORs every spot's vote together - this is the
     # entity an OpenSprinkler automation keys on.
@@ -137,6 +137,11 @@ class GeoDropsIrrigationNeeded(CoordinatorEntity, BinarySensorEntity):
             model="Irrigation decision",
             entry_type=DeviceEntryType.SERVICE,
         )
+
+    @property
+    def available(self) -> bool:
+        """Unavailable, not off, when no spot has a trustworthy reading to vote with."""
+        return super().available and bool(self.coordinator.irrigation.get("available"))
 
     @property
     def is_on(self) -> bool:

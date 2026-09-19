@@ -47,6 +47,7 @@ class GeoDropsDataUpdateCoordinator(DataUpdateCoordinator):
         # Fleet-wide irrigation rollup, refreshed every poll. Read by the
         # GeoDropsIrrigationNeeded binary_sensor.
         self.irrigation: dict = {
+            "available": False,
             "needed": False,
             "dry_serials": [],
             "dry_but_raining_serials": [],
@@ -61,6 +62,11 @@ class GeoDropsDataUpdateCoordinator(DataUpdateCoordinator):
             name=DOMAIN,
             update_interval=timedelta(minutes=UPDATE_INTERVAL_MINUTES),
         )
+
+    @property
+    def serials(self) -> list[str]:
+        """Configured device serials - entities exist for these whether or not GeoDrops has data."""
+        return self.client.device_serials
 
     async def _async_update_data(self):
         """Update data via library."""
@@ -82,17 +88,29 @@ class GeoDropsDataUpdateCoordinator(DataUpdateCoordinator):
         the DW_M_LOW flag (which fires even on wet soil). A spot votes for
         water when it's latched dry, the reading is trustworthy, and it
         isn't raining there.
+
+        Every configured serial is considered, including ones with no row in
+        this poll (a stalled GeoDrops pipeline leaves the table empty): those
+        count as not reporting, and their dry latch is kept so the hysteresis
+        survives the outage. The rollup is only `available` when at least one
+        spot has a trustworthy reading - otherwise "off" would be a claim we
+        can't back up.
         """
         dry_now: list[str] = []
         dry_but_raining: list[str] = []
         not_reporting: list[str] = []
+        valid_serials: list[str] = []
 
-        # Forget serials that are no longer configured/reporting.
-        self._dry_latch = {
-            s: v for s, v in self._dry_latch.items() if s in enriched
-        }
+        # The latch is deliberately never pruned: changing the configured
+        # serials reloads the entry (new coordinator, fresh latch), so stale
+        # keys can't accumulate, and dropping a serial just because it had no
+        # row this poll would reset its hysteresis mid-outage.
+        for serial in sorted(set(self.serials) | set(enriched)):
+            row = enriched.get(serial)
+            if row is None:
+                not_reporting.append(serial)
+                continue
 
-        for serial, row in sorted(enriched.items()):
             valid = bool(row.get("readingValid"))
             latched = resolve_dry_latch(
                 row.get("moistureIndex"),
@@ -108,17 +126,20 @@ class GeoDropsDataUpdateCoordinator(DataUpdateCoordinator):
 
             if not valid:
                 not_reporting.append(serial)
-            elif needs_water:
+                continue
+            valid_serials.append(serial)
+            if needs_water:
                 dry_now.append(serial)
             elif latched and raining:
                 dry_but_raining.append(serial)
 
         self.irrigation = {
+            "available": bool(valid_serials),
             "needed": bool(dry_now),
             "dry_serials": dry_now,
             "dry_but_raining_serials": dry_but_raining,
             "not_reporting_serials": not_reporting,
-            "evaluated_serials": sorted(enriched),
+            "evaluated_serials": sorted(set(self.serials) | set(enriched)),
             "dry_index": self._dry_index,
             "wet_index": self._wet_index,
         }
