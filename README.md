@@ -1,5 +1,12 @@
 # GeoDrops for Home Assistant
 
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="assets/geodrops-logo-dark.svg">
+    <img src="assets/geodrops-logo-light.svg" alt="GeoDrops" width="300">
+  </picture>
+</p>
+
 Home Assistant integration for GeoDrops soil moisture sensors, backed by GeoDrops' public BigQuery table (they have no official HA integration or REST API — BigQuery is what they point developers to).
 
 Each configured sensor becomes its own HA Device with entities for moisture, moisture index, soil temperature, battery, data age, and more. The per-depth moisture/temperature breakdown and a handful of diagnostic entities are disabled by default and can be turned on per-device if wanted.
