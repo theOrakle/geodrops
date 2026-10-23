@@ -5,7 +5,6 @@ https://github.com/theOrakle/geodrops
 """
 from __future__ import annotations
 
-from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import Platform
 from homeassistant.core import HomeAssistant
 
@@ -17,9 +16,8 @@ from .const import (
     CONF_WET_INDEX,
     DEFAULT_DRY_INDEX,
     DEFAULT_WET_INDEX,
-    DOMAIN,
 )
-from .coordinator import GeoDropsDataUpdateCoordinator
+from .coordinator import GeoDropsConfigEntry, GeoDropsDataUpdateCoordinator
 
 PLATFORMS: list[Platform] = [
     Platform.BINARY_SENSOR,
@@ -28,7 +26,7 @@ PLATFORMS: list[Platform] = [
 
 
 # https://developers.home-assistant.io/docs/config_entries_index/#setting-up-an-entry
-async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
+async def async_setup_entry(hass: HomeAssistant, entry: GeoDropsConfigEntry) -> bool:
     """Set up this integration using UI."""
     # Device serials live in entry.options so they're editable after setup
     # (see config_flow.py's options flow). Entries created before that existed
@@ -41,27 +39,24 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
             entry, options={**entry.options, CONF_DEVICE_SERIALS: device_serials}
         )
 
-    hass.data.setdefault(DOMAIN, {})
-    hass.data[DOMAIN][entry.entry_id] = coordinator = GeoDropsDataUpdateCoordinator(
-        hass=hass,
-        client=GeoDropsApiClient(
+    coordinator = GeoDropsDataUpdateCoordinator(
+        hass,
+        entry,
+        GeoDropsApiClient(
             service_account_path=entry.data[CONF_SERVICE_ACCOUNT_PATH],
             device_serials=device_serials,
         ),
         dry_index=entry.options.get(CONF_DRY_INDEX, DEFAULT_DRY_INDEX),
         wet_index=entry.options.get(CONF_WET_INDEX, DEFAULT_WET_INDEX),
     )
-    coordinator.config_entry = entry
-    # https://developers.home-assistant.io/docs/integration_fetching_data#coordinated-single-api-poll-for-data-for-all-entities
+    # Raises ConfigEntryNotReady (retry) or ConfigEntryAuthFailed (reauth).
     await coordinator.async_config_entry_first_refresh()
+    entry.runtime_data = coordinator
 
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
-
     return True
 
 
-async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
+async def async_unload_entry(hass: HomeAssistant, entry: GeoDropsConfigEntry) -> bool:
     """Handle removal of an entry."""
-    if unloaded := await hass.config_entries.async_unload_platforms(entry, PLATFORMS):
-        hass.data[DOMAIN].pop(entry.entry_id)
-    return unloaded
+    return await hass.config_entries.async_unload_platforms(entry, PLATFORMS)

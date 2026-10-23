@@ -12,16 +12,28 @@
           "service_account_path": "Path to the GCP service account JSON key file, e.g. /config/geodrops-service-account.json",
           "device_serials": "Comma-separated GeoDrops serial numbers (mfgSn), e.g. 333HGC, 41A9ZQ"
         }
+      },
+      "reauth_confirm": {
+        "title": "Re-authenticate GeoDrops",
+        "description": "BigQuery rejected the saved service account. Enter the path to a working service account JSON key.",
+        "data": {
+          "service_account_path": "Service account JSON path"
+        },
+        "data_description": {
+          "service_account_path": "Path to the GCP service account JSON key file, e.g. /config/geodrops-service-account.json"
+        }
       }
     },
     "abort": {
-      "already_configured": "This GeoDrops account is already configured"
+      "already_configured": "This GeoDrops account is already configured.",
+      "reauth_successful": "Re-authentication was successful.",
+      "wrong_account": "That service account belongs to a different Google Cloud project."
     },
     "error": {
-      "auth": "Could not authenticate with the service account, or the file could not be read.",
-      "connection": "Unable to reach BigQuery.",
       "unknown": "Unknown error occurred.",
-      "no_serials": "Enter at least one device serial."
+      "no_serials": "Enter at least one device serial.",
+      "invalid_auth": "Could not authenticate with the service account, or the file could not be read.",
+      "cannot_connect": "Unable to reach BigQuery."
     }
   },
   "options": {
@@ -42,11 +54,11 @@
       }
     },
     "error": {
-      "auth": "Could not authenticate with the service account, or the file could not be read.",
-      "connection": "Unable to reach BigQuery.",
       "unknown": "Unknown error occurred.",
       "no_serials": "Enter at least one device serial.",
-      "bad_index": "The watered-enough index must be higher than the needs-water index."
+      "bad_index": "The watered-enough index must be higher than the needs-water index.",
+      "invalid_auth": "Could not authenticate with the service account, or the file could not be read.",
+      "cannot_connect": "Unable to reach BigQuery."
     }
   },
   "entity": {

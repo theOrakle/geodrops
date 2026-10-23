@@ -23,15 +23,19 @@ from .const import (
 from .enrich import enrich_device_data, resolve_dry_latch
 
 
+type GeoDropsConfigEntry = ConfigEntry[GeoDropsDataUpdateCoordinator]
+
+
 # https://developers.home-assistant.io/docs/integration_fetching_data#coordinated-single-api-poll-for-data-for-all-entities
-class GeoDropsDataUpdateCoordinator(DataUpdateCoordinator):
+class GeoDropsDataUpdateCoordinator(DataUpdateCoordinator[dict[str, dict]]):
     """Class to manage fetching data from BigQuery."""
 
-    config_entry: ConfigEntry
+    config_entry: GeoDropsConfigEntry
 
     def __init__(
         self,
         hass: HomeAssistant,
+        config_entry: GeoDropsConfigEntry,
         client: GeoDropsApiClient,
         dry_index: int = DEFAULT_DRY_INDEX,
         wet_index: int = DEFAULT_WET_INDEX,
@@ -57,8 +61,9 @@ class GeoDropsDataUpdateCoordinator(DataUpdateCoordinator):
             "wet_index": wet_index,
         }
         super().__init__(
-            hass=hass,
-            logger=LOGGER,
+            hass,
+            LOGGER,
+            config_entry=config_entry,
             name=DOMAIN,
             update_interval=timedelta(minutes=UPDATE_INTERVAL_MINUTES),
         )

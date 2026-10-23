@@ -73,4 +73,14 @@ There is a config flow for this integration. After installing the custom compone
 4. Enter the path to your service account JSON key and your device serial number(s), comma-separated
 5. You will be guided through the rest of the setup process via the config flow
 
+# Actions
+
+This integration does not provide any actions. Control devices through the entities it creates (for example with the standard `switch`, `light`, `select` or `climate` actions).
+
+# Removing the integration
+
+1. Go to **Settings** → **Devices & services**, open **GeoDrops**, click the three-dot menu (⋮) next to the entry and choose **Delete**. The GeoDrops sensor entry, its devices and its entities are removed.
+2. If you installed through HACS, open **HACS**, find **GeoDrops**, click the three-dot menu (⋮) and choose **Remove**. For a manual install, delete the **custom_components/geodrops** folder instead.
+3. Restart Home Assistant.
+
 ---

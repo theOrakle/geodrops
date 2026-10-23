@@ -11,7 +11,10 @@ from homeassistant.helpers.entity import EntityCategory
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
 from .const import DOMAIN
-from .coordinator import GeoDropsDataUpdateCoordinator
+from homeassistant.core import HomeAssistant
+from homeassistant.helpers.entity_platform import AddEntitiesCallback
+
+from .coordinator import GeoDropsConfigEntry, GeoDropsDataUpdateCoordinator
 from .entity import GeoDropsEntity
 
 BINARY_SENSOR_DESCRIPTIONS: tuple[BinarySensorEntityDescription, ...] = (
@@ -71,9 +74,13 @@ BINARY_SENSOR_DESCRIPTIONS: tuple[BinarySensorEntityDescription, ...] = (
 )
 
 
-async def async_setup_entry(hass, entry, async_add_devices):
+async def async_setup_entry(
+    hass: HomeAssistant,
+    entry: GeoDropsConfigEntry,
+    async_add_entities: AddEntitiesCallback,
+) -> None:
     """Set up the binary_sensor platform."""
-    coordinator = hass.data[DOMAIN][entry.entry_id]
+    coordinator = entry.runtime_data
     entities: list[BinarySensorEntity] = [
         GeoDropsBinarySensor(
             coordinator=coordinator,
@@ -86,7 +93,7 @@ async def async_setup_entry(hass, entry, async_add_devices):
     # One hub-level rollup that ORs every spot's vote together - this is the
     # entity an OpenSprinkler automation keys on.
     entities.append(GeoDropsIrrigationNeeded(coordinator, entry.entry_id))
-    async_add_devices(entities)
+    async_add_entities(entities)
 
 
 class GeoDropsBinarySensor(GeoDropsEntity, BinarySensorEntity):
@@ -100,8 +107,6 @@ class GeoDropsBinarySensor(GeoDropsEntity, BinarySensorEntity):
     ) -> None:
         """Initialize the binary_sensor class."""
         super().__init__(coordinator, entity_description, serial)
-        self.entity_description = entity_description
-        self.serial = serial
 
     @property
     def is_on(self) -> bool:

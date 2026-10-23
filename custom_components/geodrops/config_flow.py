@@ -1,9 +1,12 @@
 """Adds config flow for GeoDrops."""
 from __future__ import annotations
 
+from collections.abc import Mapping
+from typing import Any
+
 import voluptuous as vol
 from homeassistant import config_entries
-from homeassistant.config_entries import ConfigEntry
+from homeassistant.config_entries import ConfigEntry, ConfigFlowResult
 from homeassistant.core import callback
 from homeassistant.helpers import selector
 
@@ -70,10 +73,10 @@ async def _validate(
         await client.async_validate()
     except GeoDropsApiClientAuthenticationError as exception:
         LOGGER.warning(exception)
-        return None, {"base": "auth"}
+        return None, {"base": "invalid_auth"}
     except GeoDropsApiClientCommunicationError as exception:
         LOGGER.error(exception)
-        return None, {"base": "connection"}
+        return None, {"base": "cannot_connect"}
     except GeoDropsApiClientError as exception:
         LOGGER.exception(exception)
         return None, {"base": "unknown"}
@@ -87,8 +90,8 @@ class GeoDropsFlowHandler(config_entries.ConfigFlow, domain=DOMAIN):
 
     async def async_step_user(
         self,
-        user_input: dict | None = None,
-    ) -> config_entries.FlowResult:
+        user_input: dict[str, Any] | None = None,
+    ) -> ConfigFlowResult:
         """Handle a flow initialized by the user."""
         _errors = {}
         if user_input is not None:
@@ -128,6 +131,47 @@ class GeoDropsFlowHandler(config_entries.ConfigFlow, domain=DOMAIN):
             errors=_errors,
         )
 
+    async def async_step_reauth(
+        self, entry_data: Mapping[str, Any]
+    ) -> ConfigFlowResult:
+        """Start re-authentication after BigQuery rejected the service account."""
+        return await self.async_step_reauth_confirm()
+
+    async def async_step_reauth_confirm(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Ask for the service account key path again (e.g. after rotating the key)."""
+        errors: dict[str, str] = {}
+        reauth_entry = self._get_reauth_entry()
+        if user_input is not None:
+            path = user_input[CONF_SERVICE_ACCOUNT_PATH].strip()
+            serials = reauth_entry.options.get(CONF_DEVICE_SERIALS) or reauth_entry.data.get(
+                CONF_DEVICE_SERIALS, []
+            )
+            unique_id, errors = await _validate(path, serials)
+            if unique_id is not None:
+                await self.async_set_unique_id(unique_id)
+                self._abort_if_unique_id_mismatch(reason="wrong_account")
+                return self.async_update_reload_and_abort(
+                    reauth_entry,
+                    data_updates={CONF_SERVICE_ACCOUNT_PATH: path},
+                )
+
+        return self.async_show_form(
+            step_id="reauth_confirm",
+            data_schema=vol.Schema(
+                {
+                    vol.Required(
+                        CONF_SERVICE_ACCOUNT_PATH,
+                        default=reauth_entry.data.get(CONF_SERVICE_ACCOUNT_PATH),
+                    ): selector.TextSelector(
+                        selector.TextSelectorConfig(type=selector.TextSelectorType.TEXT)
+                    ),
+                }
+            ),
+            errors=errors,
+        )
+
     @staticmethod
     @callback
     def async_get_options_flow(config_entry: ConfigEntry) -> GeoDropsOptionsFlowHandler:
@@ -150,8 +194,8 @@ class GeoDropsOptionsFlowHandler(config_entries.OptionsFlowWithReload):
 
     async def async_step_init(
         self,
-        user_input: dict | None = None,
-    ) -> config_entries.FlowResult:
+        user_input: dict[str, Any] | None = None,
+    ) -> ConfigFlowResult:
         """Edit the device serial list for the existing hub."""
         options = self.config_entry.options
         current = options.get(

@@ -1,25 +1,29 @@
 """GeoDropsEntity class."""
 from __future__ import annotations
 
-from homeassistant.helpers.entity import DeviceInfo
+from homeassistant.helpers.device_registry import DeviceInfo
+from homeassistant.helpers.entity import EntityDescription
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
 from .const import DOMAIN
 from .coordinator import GeoDropsDataUpdateCoordinator
 
 
-class GeoDropsEntity(CoordinatorEntity):
-    """GeoDropsEntity class."""
+class GeoDropsEntity(CoordinatorEntity[GeoDropsDataUpdateCoordinator]):
+    """Base class for GeoDrops entities (one device per sensor serial)."""
+
+    _attr_has_entity_name = True
 
     def __init__(
         self,
         coordinator: GeoDropsDataUpdateCoordinator,
-        entity_description,
+        entity_description: EntityDescription,
         serial: str,
     ) -> None:
         """Initialize."""
         super().__init__(coordinator)
         device_data = (coordinator.data or {}).get(serial, {})
+        self.entity_description = entity_description
         self.serial = serial
         self._attr_unique_id = f"{DOMAIN}_{serial}_{entity_description.key}"
         self._attr_device_info = DeviceInfo(
