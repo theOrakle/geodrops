@@ -26,6 +26,10 @@ class GeoDropsEntity(CoordinatorEntity[GeoDropsDataUpdateCoordinator]):
         self.entity_description = entity_description
         self.serial = serial
         self._attr_unique_id = f"{DOMAIN}_{serial}_{entity_description.key}"
+        # Entities are created from the configured serials even when GeoDrops
+        # has no data yet, so only pass the model when we actually know it;
+        # leaving it out keeps whatever the device registry already has.
+        model = device_data.get("mfgPn")
         self._attr_device_info = DeviceInfo(
             identifiers={(DOMAIN, serial)},
             name=f"GeoDrops {serial}",
@@ -34,12 +38,8 @@ class GeoDropsEntity(CoordinatorEntity[GeoDropsDataUpdateCoordinator]):
             # name, so the physical device is still identifiable after a
             # rename.
             serial_number=serial,
+            **({} if model is None else {"model": str(model)}),
         )
-        # Entities are created from the configured serials even when GeoDrops
-        # has no data yet, so only set the model when we actually know it;
-        # leaving it out keeps whatever the device registry already has.
-        if (model := device_data.get("mfgPn")) is not None:
-            self._attr_device_info["model"] = str(model)
 
     @property
     def available(self) -> bool:
